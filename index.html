@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusFix</title>
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#14332f;--line:#c5d5d0;--main:#0f6b5c;--warn:#f2b705}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+header{background:var(--main);color:#fff;padding:24px 16px;border-bottom:8px solid var(--warn)}
+header div,main{max-width:680px;margin:auto}
+h1{margin:0;font-size:2rem}
+header p{margin:4px 0 0}
+main{padding:16px}
+form,li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+label{display:block;font-weight:600;margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;border:1px solid var(--line);border-radius:6px}
+button{font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:6px;background:var(--main);color:#fff;cursor:pointer}
+ul{list-style:none;padding:0}
+li{margin-bottom:10px;border-left:8px solid var(--warn)}
+li.done{border-left-color:var(--main)}
+li p{margin:6px 0 10px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header><div><h1>CampusFix</h1><p>Report a college problem and track when it is fixed.</p></div></header>
+<main>
+<form id="form">
+  <label>Problem type
+    <select id="category">
+      <option>Electricity</option><option>Water</option><option>Cleanliness</option>
+      <option>Internet</option><option>Furniture</option><option>Other</option>
+    </select>
+  </label>
+  <label>Location<input id="place" required placeholder="Room 204, Library"></label>
+  <label>What is wrong?<textarea id="details" required rows="3" placeholder="The fan is not working"></textarea></label>
+  <button>Report problem</button>
+</form>
+
+<h2>Reported problems</h2>
+<p id="summary"></p>
+<button id="download" type="button">Download CSV</button>
+<ul id="list"></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let issues = [];
+try { issues = JSON.parse(localStorage.getItem('campusfix')) || []; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem('campusfix', JSON.stringify(issues)); } catch (e) {}
+  show();
+}
+
+function show() {
+  const open = issues.filter(i => i.status === 'Pending').length;
+  $('summary').textContent = issues.length
+    ? `${open} pending, ${issues.length - open} resolved`
+    : 'No problems reported yet. Use the form above to add one.';
+  $('list').replaceChildren(...issues.map(issue => {
+    const li = document.createElement('li');
+    if (issue.status === 'Resolved') li.className = 'done';
+    const title = document.createElement('strong');
+    title.textContent = `${issue.category} at ${issue.place} (${issue.status})`;
+    const text = document.createElement('p');
+    text.textContent = `${issue.details} | Reported on ${issue.date}`;
+    const button = document.createElement('button');
+    button.textContent = issue.status === 'Pending' ? 'Mark resolved' : 'Reopen';
+    button.onclick = () => {
+      issue.status = issue.status === 'Pending' ? 'Resolved' : 'Pending';
+      save();
+    };
+    li.append(title, text, button);
+    return li;
+  }));
+}
+
+$('form').onsubmit = event => {
+  event.preventDefault();
+  issues.unshift({
+    date: new Date().toISOString().slice(0, 10),
+    category: $('category').value,
+    place: $('place').value.trim(),
+    details: $('details').value.trim(),
+    status: 'Pending'
+  });
+  event.target.reset();
+  save();
+};
+
+$('download').onclick = () => {
+  const keys = ['date', 'category', 'place', 'details', 'status'];
+  const clean = value => `"${String(value).replace(/"/g, '""').replace(/\s+/g, ' ')}"`;
+  const rows = [keys.join(','), ...issues.map(i => keys.map(k => clean(i[k])).join(','))];
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+  link.download = 'campusfix_issues.csv';
+  link.click();
+};
+
+show();
+</script>
+</body>
+</html>
